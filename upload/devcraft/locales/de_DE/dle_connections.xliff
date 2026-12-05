@@ -200,7 +200,7 @@
       </trans-unit>
       <trans-unit id="cbaa756a60aeb2afcc476f772da14f95">
         <source>Сборки связанных новостей. При создании выберите исходную новость. Перетаскивайте элементы внутри сборки.</source>
-        <target state="needs-review-translation" state-qualifier="leveraged-mt">Zusammenstellungen verwandter Nachrichten. Wählen Sie beim Erstellen die Ausgangsnachricht aus. Verschieben Sie die Elemente innerhalb der Zusammenstellung per Drag &amp; Drop.</target>
+        <target state="translated">Zusammenstellungen verwandter Nachrichten. Wählen Sie beim Erstellen die Ausgangsnachricht aus. Verschieben Sie die Elemente innerhalb der Zusammenstellung per Drag &amp; Drop.</target>
       </trans-unit>
       <trans-unit id="c6fd3c6a629b51b28c19e8495994f4ca">
         <source>Ошибка</source>
