@@ -235,25 +235,38 @@
 		});
 	}
 
+	/** @type {Object<string, Promise<Array<object>>>} */
+	var treeAjaxInflight = {};
+
 	/**
-	 * Полное дерево сборок (для join, если на странице ещё нет items).
+	 * Дерево сборок (для join, если на странице ещё нет items).
 	 *
 	 * @param {string} mod
 	 * @param {number} newsId
+	 * @param {number} [collectionId] Одна сборка (0 = все)
 	 * @returns {Promise<Array<object>>}
 	 */
-	function loadCollectionsTreeAjax(mod, newsId) {
+	function loadCollectionsTreeAjax(mod, newsId, collectionId) {
+		var cid = parseInt(collectionId, 10) || 0;
+		var key = String(mod || 'dle_connections') + '|' + (newsId > 0 ? newsId : 0) + '|' + cid;
+		if (treeAjaxInflight[key]) {
+			return treeAjaxInflight[key];
+		}
 		var url = ajaxRoot() + 'devcraft/ajax.php?controller=admin&mod='
 			+ encodeURIComponent(mod || 'dle_connections')
 			+ '&method=tree';
-		return new Promise(function (resolve, reject) {
+		var body = { news_id: newsId > 0 ? newsId : 0 };
+		if (cid > 0) {
+			body.collection_id = cid;
+		}
+		treeAjaxInflight[key] = new Promise(function (resolve, reject) {
 			$.ajax({
 				url: url,
 				type: 'POST',
 				dataType: 'json',
 				data: {
 					user_hash: userHash(),
-					data: JSON.stringify({ news_id: newsId > 0 ? newsId : 0 }),
+					data: JSON.stringify(body),
 				},
 			}).done(function (payload) {
 				consumeDcDebug(payload);
@@ -269,8 +282,11 @@
 					}
 				} catch (e) { /* ignore */ }
 				reject(new Error(msg));
+			}).always(function () {
+				delete treeAjaxInflight[key];
 			});
 		});
+		return treeAjaxInflight[key];
 	}
 
 	/**
@@ -1420,7 +1436,7 @@
 		if (existing && Array.isArray(existing.items) && existing.items.length) {
 			return Promise.resolve(existing);
 		}
-		return loadCollectionsTreeAjax(this.ajaxMod, this.newsId).then(function (tree) {
+		return loadCollectionsTreeAjax(this.ajaxMod, this.newsId, id).then(function (tree) {
 			(Array.isArray(tree) ? tree : []).forEach(function (col) {
 				var cid = parseInt(col.id, 10) || 0;
 				if (cid > 0) {
@@ -1467,16 +1483,12 @@
 		}
 
 		this.ensureCollectionTree(id).then(function (colTree) {
-			if (colTree && colTree.title) {
-				title = String(colTree.title);
+			if (!colTree || !(parseInt(colTree.id, 10) > 0)) {
+				notify(t('Сборка не найдена или устарела'), 'error');
+				return;
 			}
-			if (!self.treesById[id] && !self.treesById[String(id)]) {
-				self.treesById[id] = {
-					id: id,
-					title: title,
-					type_id: 0,
-					items: [],
-				};
+			if (colTree.title) {
+				title = String(colTree.title);
 			}
 			if (!self.collections.some(function (c) {
 				return parseInt(c.id, 10) === id;
@@ -1489,7 +1501,7 @@
 				temp_key: null,
 				type_id: self.resolveTypeId({
 					collection_id: id,
-					type_id: colTree ? (parseInt(colTree.type_id, 10) || 0) : 0,
+					type_id: parseInt(colTree.type_id, 10) || 0,
 				}),
 				relation_type: '',
 				is_visible: true,

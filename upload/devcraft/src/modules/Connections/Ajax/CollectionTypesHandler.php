@@ -11,6 +11,7 @@ use DevCraft\Core\Exception\JsonResponseException;
 use DevCraft\Core\Interfaces\AjaxHandlerInterface;
 use DevCraft\Core\Interfaces\ResponseInterface;
 use DevCraft\Modules\Connections\Services\CollectionTypeService;
+use DevCraft\Modules\Connections\Support\AjaxFail;
 use Throwable;
 
 /**
@@ -42,7 +43,7 @@ final class CollectionTypesHandler implements AjaxHandlerInterface {
 		} catch(JsonResponseException $e) {
 			return $e->response();
 		} catch(Throwable $e) {
-			return JsonResponse::fail(__('Ошибка'), $e->getMessage(), 'error', 400);
+			return AjaxFail::fromThrowable($e);
 		}
 	}
 

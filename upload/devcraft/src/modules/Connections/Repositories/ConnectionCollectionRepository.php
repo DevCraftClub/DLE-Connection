@@ -42,7 +42,14 @@ final class ConnectionCollectionRepository extends AbstractRepository {
 		$query = trim($query);
 
 		if($query === '') {
-			return array_slice($this->findAllOrdered(), 0, $limit);
+			/** @var list<ConnectionCollection> $ordered */
+			$ordered = $this->select()
+				->orderBy('sort_order', 'ASC')
+				->orderBy('id', 'ASC')
+				->limit($limit)
+				->fetchAll();
+
+			return $ordered;
 		}
 
 		$like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $query) . '%';

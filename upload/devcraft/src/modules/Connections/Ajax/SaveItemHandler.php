@@ -14,6 +14,7 @@ use DevCraft\Modules\Connections\Services\CollectionService;
 use DevCraft\Modules\Connections\Services\ItemService;
 use DevCraft\Modules\Connections\Services\NewsLookupService;
 use DevCraft\Modules\Connections\Support\AutomationHostBridge;
+use DevCraft\Modules\Connections\Support\AjaxFail;
 use Throwable;
 
 /**
@@ -63,7 +64,7 @@ final class SaveItemHandler implements AjaxHandlerInterface {
 		} catch(JsonResponseException $e) {
 			return $e->response();
 		} catch(Throwable $e) {
-			return JsonResponse::fail(__('Ошибка'), $e->getMessage(), 'error', 400);
+			return AjaxFail::fromThrowable($e);
 		}
 	}
 

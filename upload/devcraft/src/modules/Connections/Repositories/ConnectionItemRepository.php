@@ -44,6 +44,39 @@ final class ConnectionItemRepository extends AbstractRepository {
 	}
 
 	/**
+	 * Все элементы, сгруппированные по сборке (один запрос).
+	 *
+	 * @param list<int>|null $collectionIds null — все сборки
+	 * @return array<int, list<ConnectionItem>>
+	 */
+	public function mapByCollection(?array $collectionIds = null): array {
+		$select = $this->select()
+			->orderBy('collection_id', 'ASC')
+			->orderBy('sort_order', 'ASC')
+			->orderBy('id', 'ASC');
+
+		if(is_array($collectionIds)) {
+			$collectionIds = array_values(array_filter(array_map('intval', $collectionIds)));
+
+			if($collectionIds === []) {
+				return [];
+			}
+
+			$select = $select->where('collection_id', 'in', $collectionIds);
+		}
+
+		/** @var list<ConnectionItem> $items */
+		$items = $select->fetchAll();
+		$map   = [];
+
+		foreach($items as $item) {
+			$map[$item->collection_id][] = $item;
+		}
+
+		return $map;
+	}
+
+	/**
 	 * @return list<ConnectionItem>
 	 */
 	public function findByNewsId(int $newsId): array {

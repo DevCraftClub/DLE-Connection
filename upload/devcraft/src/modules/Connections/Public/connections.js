@@ -667,6 +667,16 @@
 			var data = payloadData(res);
 			if (data.automation_conflict) {
 				var cid = payload[0] && payload[0].collection_id;
+				var byCol = data.automation_by_collection;
+				if (byCol && typeof byCol === 'object') {
+					Object.keys(byCol).some(function (id) {
+						if (byCol[id] && byCol[id].automation_conflict) {
+							cid = parseInt(id, 10) || cid;
+							return true;
+						}
+						return false;
+					});
+				}
 				showAutomationConflict(res, cid);
 			}
 			if (self.automationEnabled) {

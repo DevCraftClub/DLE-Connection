@@ -283,19 +283,23 @@ final class NewsFormController {
 				$typeByCollection[$collection->id()] = (int) ($collection->type_id ?? 0);
 			}
 
-			foreach($collections->itemsRepo()->findByNewsId($newsId) as $item) {
+			$ownItems = $collections->itemsRepo()->findByNewsId($newsId);
+			$colIds   = [];
+
+			foreach($ownItems as $item) {
+				$colIds[$item->collection_id] = true;
+			}
+
+			$colIdList = array_keys($colIds);
+			$itemsByCol = $collections->itemsRepo()->mapByCollection($colIdList);
+			$pairsByCol = (new PairRelationService($collections))->repo()->mapForFocus($colIdList, $newsId);
+
+			foreach($ownItems as $item) {
 				$colItems = [];
+				$fromMap  = $pairsByCol[$item->collection_id] ?? [];
 
-				foreach($collections->itemsRepo()->findByCollection($item->collection_id) as $row) {
-					$pair = null;
-
-					if($row->news_id !== $newsId) {
-						$pair = (new PairRelationService($collections))->repo()->findByCollectionFromTo(
-							$item->collection_id,
-							$newsId,
-							$row->news_id,
-						);
-					}
+				foreach($itemsByCol[$item->collection_id] ?? [] as $row) {
+					$pair = $row->news_id === $newsId ? null : ($fromMap[$row->news_id] ?? null);
 
 					$colItems[] = [
 						'news_id'       => $row->news_id,

@@ -206,21 +206,35 @@ final class CollectionService {
 	/**
 	 * Дерево сборок для админки.
 	 *
+	 * @param array<int|string, int>|null $contextByCollection
 	 * @return list<array<string, mixed>>
 	 */
-	public function tree(?int $focusNewsId = null, ?array $contextByCollection = null): array {
+	public function tree(
+		?int $focusNewsId = null,
+		?array $contextByCollection = null,
+		?int $onlyCollectionId = null,
+	): array {
 		$newsTitles = [];
 		$typeNames  = (new CollectionTypeService())->nameMap();
-		$pairs      = new PairRelationService($this);
 		$tree       = [];
-
 		$resolver = new RelationResolutionService();
 
-		foreach($this->collectionsRepo()->findAllOrdered() as $collection) {
+		if($onlyCollectionId !== null && $onlyCollectionId > 0) {
+			$one = $this->collectionsRepo()->findOneById($onlyCollectionId);
+			$collections = $one !== null ? [$one] : [];
+		} else {
+			$collections = $this->collectionsRepo()->findAllOrdered();
+		}
+
+		$colIds = array_map(static fn(ConnectionCollection $c): int => $c->id(), $collections);
+		$itemsByCol = $this->itemsRepo()->mapByCollection($colIds !== [] ? $colIds : []);
+		$pairsGrouped = (new PairRelationService($this))->repo()->mapGrouped($colIds !== [] ? $colIds : []);
+
+		foreach($collections as $collection) {
 			$items      = [];
 			$typeId     = (int) $collection->type_id;
 			$colId      = $collection->id();
-			$colItems   = $this->itemsRepo()->findByCollection($colId);
+			$colItems   = $itemsByCol[$colId] ?? [];
 			$memberIds  = [];
 			$maxSort    = 0;
 			$sortByNews = [];
@@ -247,9 +261,7 @@ final class CollectionService {
 			$pairByTo = [];
 
 			if($contextNewsId !== null) {
-				foreach($pairs->repo()->findByCollectionFrom($colId, $contextNewsId) as $pair) {
-					$pairByTo[$pair->to_news_id] = $pair;
-				}
+				$pairByTo = $pairsGrouped[$colId][$contextNewsId] ?? [];
 			}
 
 			$focusSort = $contextNewsId !== null

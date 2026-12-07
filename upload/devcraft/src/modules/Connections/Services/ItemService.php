@@ -141,9 +141,11 @@ final class ItemService {
 	 * Перестановка / перенос элементов.
 	 *
 	 * @param list<array{id:int, collection_id:int}> $rows
+	 * @return list<int> Затронутые collection_id (источник и цель)
 	 */
-	public function reorder(array $rows): void {
+	public function reorder(array $rows): array {
 		$orderByCollection = [];
+		$touched           = [];
 
 		foreach($rows as $row) {
 			$id           = (int) ($row['id'] ?? 0);
@@ -158,6 +160,9 @@ final class ItemService {
 			if($item === null) {
 				continue;
 			}
+
+			$touched[$item->collection_id] = true;
+			$touched[$collectionId]        = true;
 
 			if($item->collection_id !== $collectionId) {
 				$exists = $this->collections->itemsRepo()->findByCollectionAndNews(
@@ -184,6 +189,8 @@ final class ItemService {
 			$item->sort_order = $orderByCollection[$collectionId]++;
 			$this->collections->itemsRepo()->saveEntity($item);
 		}
+
+		return array_map('intval', array_keys($touched));
 	}
 
 }

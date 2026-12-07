@@ -91,6 +91,36 @@ final class ConnectionPairRelationRepository extends AbstractRepository {
 		return $map;
 	}
 
+	/**
+	 * Все пары выбранных сборок: collection → from → to → pair (один запрос).
+	 *
+	 * @param list<int>|null $collectionIds null — все пары
+	 * @return array<int, array<int, array<int, ConnectionPairRelation>>>
+	 */
+	public function mapGrouped(?array $collectionIds = null): array {
+		$select = $this->select();
+
+		if(is_array($collectionIds)) {
+			$collectionIds = array_values(array_filter(array_map('intval', $collectionIds)));
+
+			if($collectionIds === []) {
+				return [];
+			}
+
+			$select = $select->where('collection_id', 'in', $collectionIds);
+		}
+
+		/** @var list<ConnectionPairRelation> $rows */
+		$rows = $select->fetchAll();
+		$map  = [];
+
+		foreach($rows as $row) {
+			$map[$row->collection_id][$row->from_news_id][$row->to_news_id] = $row;
+		}
+
+		return $map;
+	}
+
 	public function deleteByCollection(int $collectionId): void {
 		/** @var list<ConnectionPairRelation> $rows */
 		$rows = $this->select()->where('collection_id', $collectionId)->fetchAll();

@@ -14,6 +14,7 @@ use DevCraft\Modules\Connections\Services\CollectionService;
 use DevCraft\Modules\Connections\Services\CollectionTypeService;
 use DevCraft\Modules\Connections\Services\RelationTypeService;
 use DevCraft\Modules\Connections\Services\TreeViewService;
+use DevCraft\Modules\Connections\Support\AjaxFail;
 use Throwable;
 
 /**
@@ -34,11 +35,14 @@ final class TreeHandler implements AjaxHandlerInterface {
 				}
 			}
 
+			$onlyCollectionId = (int) ($request->data['collection_id'] ?? 0);
+
 			$view        = new TreeViewService();
 			$assets      = $view->assetsBase();
 			$tree        = (new CollectionService())->tree(
 				$focusNewsId > 0 ? $focusNewsId : null,
 				$contexts !== [] ? $contexts : null,
+				$onlyCollectionId > 0 ? $onlyCollectionId : null,
 			);
 			$relationTypes = (new RelationTypeService())->list();
 			$collectionTypes = (new CollectionTypeService())->list();
@@ -52,7 +56,7 @@ final class TreeHandler implements AjaxHandlerInterface {
 		} catch(JsonResponseException $e) {
 			return $e->response();
 		} catch(Throwable $e) {
-			return JsonResponse::fail(__('Ошибка'), $e->getMessage(), 'error', 400);
+			return AjaxFail::fromThrowable($e);
 		}
 	}
 
