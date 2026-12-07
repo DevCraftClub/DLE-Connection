@@ -5,6 +5,7 @@
 	 data-dc-conn-embed="1"
 	 data-ajax-mod="dle_connections"
 	 data-automation-enabled="{{ automation_enabled|default(false) ? '1' : '0' }}"
+	 data-dc-conn-accordion="{{ accordion_mode|default('multi')|e('html_attr') }}"
 	 data-dc-conn-snapshot='{{ snapshot|json_encode|e('html_attr') }}'
 	 data-dc-conn-collections='{{ collections|json_encode|e('html_attr') }}'
 	 data-dc-conn-trees='{{ trees_by_id|json_encode|e('html_attr') }}'
@@ -17,6 +18,21 @@
 		<button type="button" class="btn bg-slate-600 btn-sm btn-raised" data-dc-conn-add-new>
 			<img src="{{ assets_base }}/add-collection.svg" alt="" width="14" height="14" class="position-left">{{ 'Добавить сборку'|trans }}
 		</button>
+		<label class="dc-conn-nf-search">
+			<img src="{{ assets_base }}/search-news.svg" alt="" width="14" height="14">
+			<span class="dc-conn-nf-search-label">{{ 'Искать сборку'|trans }}</span>
+			<input type="search"
+				   class="dc-conn-nf-search-input form-control"
+				   data-dc-conn-collection-search
+				   placeholder="{{ 'Название сборки…'|trans }}"
+				   autocomplete="off"
+				   aria-label="{{ 'Искать сборку'|trans }}">
+		</label>
+	</div>
+	<div class="dc-conn-nf-catalog" data-dc-conn-collection-catalog hidden>
+		<div class="dc-conn-nf-catalog-title">{{ 'Сборки'|trans }}</div>
+		<div class="dc-conn-nf-catalog-empty" data-dc-conn-catalog-empty hidden>{{ 'Ничего не найдено'|trans }}</div>
+		<ul class="dc-conn-nf-catalog-list" data-dc-conn-catalog-list></ul>
 	</div>
 	<div class="dc-conn-nf-list" data-dc-conn-memberships>{{ memberships_html|raw }}</div>
 	{% include '@connections/partials/news_form_templates.twig' %}

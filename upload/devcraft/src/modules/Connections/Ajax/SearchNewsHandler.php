@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DevCraft\Modules\Connections\Ajax;
 
 use DevCraft\Core\Http\AjaxRequest;
+use DevCraft\Core\Http\Attribute\AccessRole;
 use DevCraft\Core\Http\JsonResponse;
 use DevCraft\Core\Exception\JsonResponseException;
 use DevCraft\Core\Interfaces\AjaxHandlerInterface;
@@ -16,6 +17,7 @@ use Throwable;
 /**
  * Поиск новостей для добавления в сборку.
  */
+#[AccessRole(AccessRole::MOD)]
 final class SearchNewsHandler implements AjaxHandlerInterface {
 
 	public function handle(AjaxRequest $request): ResponseInterface {

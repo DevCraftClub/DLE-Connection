@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DevCraft\Modules\Connections\Ajax;
 
 use DevCraft\Core\Http\AjaxRequest;
+use DevCraft\Core\Http\Attribute\AccessRole;
 use DevCraft\Core\Http\JsonResponse;
 use DevCraft\Core\Exception\JsonResponseException;
 use DevCraft\Core\Interfaces\AjaxHandlerInterface;
@@ -15,6 +16,7 @@ use Throwable;
 /**
  * Копирование сборки.
  */
+#[AccessRole(AccessRole::MOD)]
 final class DuplicateCollectionHandler implements AjaxHandlerInterface {
 
 	public function handle(AjaxRequest $request): ResponseInterface {

@@ -4,8 +4,15 @@
 
 <template id="dc-conn-nf-tpl-collection">
 	<div class="dc-conn-nf-collection" data-row-key="">
-		<div class="dc-conn-nf-head">
+		<div class="dc-conn-nf-head" data-dc-conn-nf-head>
 			<span class="dd-handles dc-conn-nf-col-drag" data-drag="collection" title="{{ 'Перетащить'|trans }}" aria-label="{{ 'Перетащить'|trans }}"></span>
+			<button type="button"
+					class="dc-conn-nf-accordion-btn"
+					data-dc-conn-nf-accordion
+					aria-expanded="true"
+					title="{{ 'Свернуть или развернуть'|trans }}">
+				<span class="dc-conn-nf-accordion-icon" aria-hidden="true"></span>
+			</button>
 			<span class="dc-conn-nf-title" data-dc-conn-nf-title></span>
 			<button type="button" class="btn btn-default btn-xs btn-raised dc-conn-nf-type-chip" data-action="set-collection-type" data-dc-conn-nf-type-chip title="{{ 'Категория сборки'|trans }}">
 				{{ 'Без категории'|trans }}
@@ -25,23 +32,25 @@
 				</button>
 			</span>
 		</div>
-		<div class="dc-conn-nf-tree" data-dc-conn-nf-items></div>
-		<div class="dc-conn-nf-foot">
-			<button type="button" class="btn btn-default btn-xs btn-raised" data-action="add-item" title="{{ 'Добавить новость'|trans }}">
-				<img src="{{ assets_base }}/add-item.svg" alt="" width="14" height="14">
-				<span>{{ 'Добавить новость'|trans }}</span>
-			</button>
-			<button type="button"
-					class="btn btn-default btn-xs btn-raised"
-					data-action="automate"
-					data-dc-conn-nf-automate
-					hidden
-					title="{{ 'Automate'|trans }}">
-				{{ 'Automate'|trans }}
-			</button>
-			<span class="text-muted text-small" data-dc-conn-nf-automate-hint hidden>
-				{{ 'Automate доступен после сохранения сборки.'|trans }}
-			</span>
+		<div class="dc-conn-nf-body">
+			<div class="dc-conn-nf-tree" data-dc-conn-nf-items></div>
+			<div class="dc-conn-nf-foot">
+				<button type="button" class="btn btn-default btn-xs btn-raised" data-action="add-item" title="{{ 'Добавить новость'|trans }}">
+					<img src="{{ assets_base }}/add-item.svg" alt="" width="14" height="14">
+					<span>{{ 'Добавить новость'|trans }}</span>
+				</button>
+				<button type="button"
+						class="btn btn-default btn-xs btn-raised"
+						data-action="automate"
+						data-dc-conn-nf-automate
+						hidden
+						title="{{ 'Automate'|trans }}">
+					{{ 'Automate'|trans }}
+				</button>
+				<span class="text-muted text-small" data-dc-conn-nf-automate-hint hidden>
+					{{ 'Automate доступен после сохранения сборки.'|trans }}
+				</span>
+			</div>
 		</div>
 	</div>
 </template>

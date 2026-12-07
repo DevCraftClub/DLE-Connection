@@ -24,6 +24,7 @@ use DevCraft\Modules\Connections\Ajax\DeleteItemHandler;
 use DevCraft\Modules\Connections\Ajax\ReorderItemsHandler;
 use DevCraft\Modules\Connections\Ajax\ToggleItemVisibilityHandler;
 use DevCraft\Modules\Connections\Ajax\SearchNewsHandler;
+use DevCraft\Modules\Connections\Ajax\SearchCollectionsHandler;
 use DevCraft\Modules\Connections\Ajax\RelationTypesHandler;
 use DevCraft\Modules\Connections\Ajax\PairRelationHandler;
 
@@ -36,10 +37,10 @@ return ModuleManifestBuilder::create()
 	->mod(ConnectionsIdentity::mod())
 	->code(ConnectionsIdentity::code())
 	->name('Connections')
-	->version('210.1.0')
+	->version('210.1.1')
 	->description(__('Взаимосвязь между новостями'))
 	->icon('mif-blockchain')
-	->docsLink('https://readme.devcraft.club/dev/connections/')
+	->docsLink('https://readme.devcraft.club/dev/dle/connections/getting_started')
 	->siteLink('https://devcraft.club/')
 	->menu([
 		AdminLink::page(__('Панель'), 'dashboard', DashboardPage::class, 'mif-home', ConnectionsIdentity::mod()),
@@ -61,6 +62,7 @@ return ModuleManifestBuilder::create()
 				'reorder_items'          => ReorderItemsHandler::class,
 				'toggle_item_visibility' => ToggleItemVisibilityHandler::class,
 				'search_news'            => SearchNewsHandler::class,
+				'search_collections'     => SearchCollectionsHandler::class,
 				'relation_types'         => RelationTypesHandler::class,
 				'collection_types'       => CollectionTypesHandler::class,
 				'pair_relations'         => PairRelationHandler::class,

@@ -14,7 +14,7 @@ use DevCraft\Modules\Connections\Repositories\ConnectionRelationTypeRepository;
 /**
  * Единый authority для метки связи и comment относительно focus.
  *
- * Авто-подписи (без пары) берутся только из настроек модуля
+ * Авто-подписи (без пары / без ручного override) берутся из настроек модуля
  * (`auto_label_*_id` → имя типа из каталога). Хардкода продуктовых строк нет.
  */
 final class RelationResolutionService {
@@ -28,10 +28,13 @@ final class RelationResolutionService {
 
 	private int $afterId = 0;
 
+	private int $endId = 0;
+
 	private int $relatedId = 0;
 
 	/**
-	 * @param ConnectionPairRelation|null $pair  null = нет override-строки
+	 * @param ConnectionPairRelation|null $pair         null = нет override-строки
+	 * @param int                         $maxSortOrder максимальный sort_order в сборке (0 = неизвестен)
 	 * @return array{relation_type: string, comment: string}
 	 */
 	public function resolve(
@@ -39,15 +42,45 @@ final class RelationResolutionService {
 		bool $isSequential,
 		int $focusSortOrder,
 		int $targetSortOrder,
+		int $maxSortOrder = 0,
 	): array {
-		if($pair !== null) {
+		$this->ensureConfig();
+
+		$isLastAfterFocus = $isSequential
+			&& $maxSortOrder > 0
+			&& $targetSortOrder === $maxSortOrder
+			&& $targetSortOrder > $focusSortOrder;
+
+		if($pair !== null && $pair->is_manual_override) {
 			return [
 				'relation_type' => $pair->relation_type,
 				'comment'       => $pair->comment,
 			];
 		}
 
-		$this->ensureConfig();
+		if($isLastAfterFocus) {
+			$endLabel   = $this->labelById($this->endId);
+			$afterLabel = $this->labelById($this->afterId);
+
+			if($endLabel !== '') {
+				$pairType = $pair !== null ? trim($pair->relation_type) : '';
+
+				/* Пара от Automate с «позже» на последнем звене → показываем «конец». */
+				if($pair === null || $pairType === '' || $pairType === $afterLabel) {
+					return [
+						'relation_type' => $endLabel,
+						'comment'       => $pair !== null ? $pair->comment : '',
+					];
+				}
+			}
+		}
+
+		if($pair !== null) {
+			return [
+				'relation_type' => $pair->relation_type,
+				'comment'       => $pair->comment,
+			];
+		}
 
 		if($isSequential) {
 			if($targetSortOrder < $focusSortOrder) {
@@ -58,8 +91,16 @@ final class RelationResolutionService {
 			}
 
 			if($targetSortOrder > $focusSortOrder) {
+				$label = $isLastAfterFocus && $this->endId > 0
+					? $this->labelById($this->endId)
+					: $this->labelById($this->afterId);
+
+				if($label === '' && $isLastAfterFocus) {
+					$label = $this->labelById($this->afterId);
+				}
+
 				return [
-					'relation_type' => $this->labelById($this->afterId),
+					'relation_type' => $label,
 					'comment'       => '',
 				];
 			}
@@ -79,7 +120,7 @@ final class RelationResolutionService {
 	/**
 	 * Имена типов из настроек модуля (для сидов правил и UI).
 	 *
-	 * @return array{before: string, after: string, related: string}
+	 * @return array{before: string, after: string, end: string, related: string}
 	 */
 	public function configuredAutoLabels(): array {
 		$this->ensureConfig();
@@ -87,6 +128,7 @@ final class RelationResolutionService {
 		return [
 			'before'  => $this->labelById($this->beforeId),
 			'after'   => $this->labelById($this->afterId),
+			'end'     => $this->labelById($this->endId),
 			'related' => $this->labelById($this->relatedId),
 		];
 	}
@@ -101,6 +143,7 @@ final class RelationResolutionService {
 
 		$this->beforeId  = (int) ($cfg['auto_label_before_id'] ?? 0);
 		$this->afterId   = (int) ($cfg['auto_label_after_id'] ?? 0);
+		$this->endId     = (int) ($cfg['auto_label_end_id'] ?? 0);
 		$this->relatedId = (int) ($cfg['auto_label_related_id'] ?? 0);
 		$this->configLoaded = true;
 	}

@@ -10,6 +10,7 @@ use DevCraft\Core\Admin\FilterFormService;
 use DevCraft\Core\Application;
 use DevCraft\Modules\Connections\Models\ConnectionCollectionType;
 use DevCraft\Modules\Connections\Repositories\ConnectionCollectionTypeRepository;
+use DevCraft\Modules\Connections\Support\AutomationHostBridge;
 use DevCraft\Types\FilterSchema;
 
 /**
@@ -62,8 +63,9 @@ final class CollectionTypesPage extends AbstractPage {
 				'query'            => $query,
 				'filter_rules'     => $rules,
 				'filter_chips'     => $filterService->buildChipViewModel($rules, $schema),
-				'filter_catalog'   => $filterService->buildCatalogViewModel($schema, $repository),
-				'assets_base'      => $assetsBase,
+				'filter_catalog'      => $filterService->buildCatalogViewModel($schema, $repository),
+				'assets_base'         => $assetsBase,
+				'automation_enabled'  => AutomationHostBridge::isEnabled(),
 			],
 		];
 	}

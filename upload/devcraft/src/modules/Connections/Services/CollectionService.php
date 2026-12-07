@@ -186,6 +186,24 @@ final class CollectionService {
 	}
 
 	/**
+	 * Поиск сборок по названию для формы новости / AJAX.
+	 *
+	 * @return list<array{id:int, title:string}>
+	 */
+	public function searchByTitle(string $query, int $limit = 50): array {
+		$out = [];
+
+		foreach($this->collectionsRepo()->searchByTitle($query, $limit) as $collection) {
+			$out[] = [
+				'id'    => $collection->id(),
+				'title' => (string) $collection->title,
+			];
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Дерево сборок для админки.
 	 *
 	 * @return list<array<string, mixed>>
@@ -196,14 +214,21 @@ final class CollectionService {
 		$pairs      = new PairRelationService($this);
 		$tree       = [];
 
+		$resolver = new RelationResolutionService();
+
 		foreach($this->collectionsRepo()->findAllOrdered() as $collection) {
 			$items      = [];
 			$typeId     = (int) $collection->type_id;
 			$colId      = $collection->id();
+			$colItems   = $this->itemsRepo()->findByCollection($colId);
 			$memberIds  = [];
+			$maxSort    = 0;
+			$sortByNews = [];
 
-			foreach($this->itemsRepo()->findByCollection($colId) as $item) {
+			foreach($colItems as $item) {
 				$memberIds[] = $item->news_id;
+				$sortByNews[$item->news_id] = $item->sort_order;
+				$maxSort = max($maxSort, $item->sort_order);
 			}
 
 			$contextNewsId = null;
@@ -227,7 +252,11 @@ final class CollectionService {
 				}
 			}
 
-			foreach($this->itemsRepo()->findByCollection($colId) as $item) {
+			$focusSort = $contextNewsId !== null
+				? (int) ($sortByNews[$contextNewsId] ?? 0)
+				: 0;
+
+			foreach($colItems as $item) {
 				$newsId = $item->news_id;
 
 				if(!isset($newsTitles[$newsId])) {
@@ -239,9 +268,16 @@ final class CollectionService {
 				$rtype     = '';
 				$comment   = '';
 
-				if(!$isContext && $pair !== null) {
-					$rtype   = $pair->relation_type;
-					$comment = $pair->comment;
+				if(!$isContext) {
+					$resolved = $resolver->resolve(
+						$pair,
+						(bool) $collection->is_sequential,
+						$focusSort,
+						$item->sort_order,
+						$maxSort,
+					);
+					$rtype   = $resolved['relation_type'];
+					$comment = $resolved['comment'];
 				}
 
 				$items[] = [

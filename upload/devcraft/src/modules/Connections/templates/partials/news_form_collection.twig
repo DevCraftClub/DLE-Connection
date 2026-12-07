@@ -1,7 +1,14 @@
 {# Сборка на вкладке новости: черновик до Save. #}
 <div class="dc-conn-nf-collection" data-row-key="{{ row_key }}">
-	<div class="dc-conn-nf-head">
+	<div class="dc-conn-nf-head" data-dc-conn-nf-head>
 		<span class="dd-handles dc-conn-nf-col-drag" data-drag="collection" title="{{ 'Перетащить'|trans }}" aria-label="{{ 'Перетащить'|trans }}"></span>
+		<button type="button"
+				class="dc-conn-nf-accordion-btn"
+				data-dc-conn-nf-accordion
+				aria-expanded="true"
+				title="{{ 'Свернуть или развернуть'|trans }}">
+			<span class="dc-conn-nf-accordion-icon" aria-hidden="true"></span>
+		</button>
 		<span class="dc-conn-nf-title">{{ collection_title }}</span>
 		<button type="button" class="btn btn-default btn-xs btn-raised dc-conn-nf-type-chip" data-action="set-collection-type" title="{{ 'Категория сборки'|trans }}">
 			{{ type_name|default('Без категории'|trans) }}
@@ -23,29 +30,31 @@
 			</button>
 		</span>
 	</div>
-	<div class="dc-conn-nf-tree" data-dc-conn-nf-items>
-		{% for item in items %}
-			{% include '@connections/partials/news_form_item.twig' with {
-				item: item,
-				news_title: news_title|default(''),
-				assets_base: assets_base,
-				admin_edit_news_url: admin_edit_news_url|default('')
-			} only %}
-		{% endfor %}
-	</div>
-	<div class="dc-conn-nf-foot">
-		<button type="button" class="btn btn-default btn-xs btn-raised" data-action="add-item" title="{{ 'Добавить новость'|trans }}">
-			<img src="{{ assets_base }}/add-item.svg" alt="" width="14" height="14">
-			{{ 'Добавить новость'|trans }}
-		</button>
-		{% if automation_enabled|default(false) %}
-			{% if is_draft|default(false) %}
-				<span class="text-muted text-small">{{ 'Automate доступен после сохранения сборки.'|trans }}</span>
-			{% else %}
-				<button type="button" class="btn btn-default btn-xs btn-raised" data-action="automate" title="{{ 'Automate'|trans }}">
-					{{ 'Automate'|trans }}
-				</button>
+	<div class="dc-conn-nf-body">
+		<div class="dc-conn-nf-tree" data-dc-conn-nf-items>
+			{% for item in items %}
+				{% include '@connections/partials/news_form_item.twig' with {
+					item: item,
+					news_title: news_title|default(''),
+					assets_base: assets_base,
+					admin_edit_news_url: admin_edit_news_url|default('')
+				} only %}
+			{% endfor %}
+		</div>
+		<div class="dc-conn-nf-foot">
+			<button type="button" class="btn btn-default btn-xs btn-raised" data-action="add-item" title="{{ 'Добавить новость'|trans }}">
+				<img src="{{ assets_base }}/add-item.svg" alt="" width="14" height="14">
+				{{ 'Добавить новость'|trans }}
+			</button>
+			{% if automation_enabled|default(false) %}
+				{% if is_draft|default(false) %}
+					<span class="text-muted text-small">{{ 'Automate доступен после сохранения сборки.'|trans }}</span>
+				{% else %}
+					<button type="button" class="btn btn-default btn-xs btn-raised" data-action="automate" title="{{ 'Automate'|trans }}">
+						{{ 'Automate'|trans }}
+					</button>
+				{% endif %}
 			{% endif %}
-		{% endif %}
+		</div>
 	</div>
 </div>

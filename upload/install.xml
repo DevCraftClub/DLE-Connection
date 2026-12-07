@@ -3,16 +3,16 @@
 	<name>Connections</name>
 	<description>Взаимосвязь между новостями</description>
 	<icon>devcraft/src/modules/Connections/Public/icon.png</icon>
-	<version>210.1.0</version>
-	<dleversion>20.0</dleversion>
+	<version>210.1.1</version>
+	<dleversion>21.0</dleversion>
 	<versioncompare>greater</versioncompare>
 	<upgradeurl></upgradeurl>
 	<filedelete>1</filedelete>
 	<needplugin>DevCraft Admin</needplugin>
 	<mnotice>1</mnotice>
 	<mysqlinstall><![CDATA[]]></mysqlinstall>
-	<mysqlupgrade><![CDATA[INSERT INTO {prefix}_admin_sections (name, title, descr, icon, allow_groups) VALUES ('dle_connections', 'Connections v210.1.0', 'Взаимосвязь между новостями', 'devcraft/src/modules/Connections/Public/icon.png', '1') ON DUPLICATE KEY UPDATE title='Connections v210.1.0', descr='Взаимосвязь между новостями', icon='devcraft/src/modules/Connections/Public/icon.png', allow_groups='1';]]></mysqlupgrade>
-	<mysqlenable><![CDATA[INSERT INTO {prefix}_admin_sections (name, title, descr, icon, allow_groups) VALUES ('dle_connections', 'Connections v210.1.0', 'Взаимосвязь между новостями', 'devcraft/src/modules/Connections/Public/icon.png', '1') ON DUPLICATE KEY UPDATE title='Connections v210.1.0', descr='Взаимосвязь между новостями', icon='devcraft/src/modules/Connections/Public/icon.png', allow_groups='1';]]></mysqlenable>
+	<mysqlupgrade><![CDATA[INSERT INTO {prefix}_admin_sections (name, title, descr, icon, allow_groups) VALUES ('dle_connections', 'Connections v210.1.1', 'Взаимосвязь между новостями', 'devcraft/src/modules/Connections/Public/icon.png', '1,2') ON DUPLICATE KEY UPDATE title='Connections v210.1.1', descr='Взаимосвязь между новостями', icon='devcraft/src/modules/Connections/Public/icon.png', allow_groups='1,2';]]></mysqlupgrade>
+	<mysqlenable><![CDATA[INSERT INTO {prefix}_admin_sections (name, title, descr, icon, allow_groups) VALUES ('dle_connections', 'Connections v210.1.1', 'Взаимосвязь между новостями', 'devcraft/src/modules/Connections/Public/icon.png', '1,2') ON DUPLICATE KEY UPDATE title='Connections v210.1.1', descr='Взаимосвязь между новостями', icon='devcraft/src/modules/Connections/Public/icon.png', allow_groups='1,2';]]></mysqlenable>
 	<mysqldisable><![CDATA[DELETE FROM {prefix}_admin_sections WHERE name='dle_connections';]]></mysqldisable>
 	<mysqldelete><![CDATA[DELETE FROM {prefix}_admin_sections WHERE name='dle_connections';]]></mysqldelete>
 	<phpinstall><![CDATA[]]></phpinstall>
@@ -20,7 +20,7 @@
 	<phpenable><![CDATA[]]></phpenable>
 	<phpdisable><![CDATA[]]></phpdisable>
 	<phpdelete><![CDATA[]]></phpdelete>
-	<notice><![CDATA[<ul><li>Документация: <a href="https://readme.devcraft.club/dev/dle/connections/210.1.0/getting_started" target="_blank">readme</a></li><li>Include: <code>{include file="devcraft/src/modules/Connections/Controller/show_connections.php?news_id={news-id}"}</code></li><li>Вкладка «Связи» на add/edit новости: черновик до Save; стек <code>dc_public.js</code> + <code>connections_admin.js</code> (без Metro).</li><li>Тема Air: шаблоны в <code>templates/Air/devcraft/connections/</code>. Глобальные стили и скрипты оболочки — через <code>siteAssets</code> и теги <code>{devcraft-header}</code> / <code>{devcraft-scripts}</code> в <code>main.tpl</code> (не вшивать в <code>styles.css</code>). Старый патч темы в пакете может ещё быть; новые стили добавляйте только через <code>siteAssets</code>.</li></ul>]]></notice>
+	<notice><![CDATA[<ul><li><b>Ссылка на плагин</b> — <a href="https://devcraft.club/downloads/39/" target="_blank" rel="noopener">перейти</a></li><li><b>Документация</b> — <a href="https://readme.devcraft.club/dev/dle/connections/getting_started" target="_blank" rel="noopener">перейти</a></li></ul>]]></notice>
 	<file name="engine/inc/addnews.php">
 		<operation action="before">
 			<searchcode><![CDATA[echo <<<HTML

@@ -147,6 +147,19 @@ final class PublicTreeService {
 				continue;
 			}
 
+			$maxSort = (int) $focusSort;
+
+			foreach($byCollection[$colId] as $sortProbe) {
+				$maxSort = max($maxSort, $sortProbe->sort_order);
+			}
+
+			/* Последнее звено цепочки — среди всех видимых в сборке, не только «соседей» focus. */
+			foreach($this->collections->itemsRepo()->findByCollection($colId) as $allItem) {
+				if($allItem->is_visible) {
+					$maxSort = max($maxSort, $allItem->sort_order);
+				}
+			}
+
 			$rowItems = [];
 
 			foreach($byCollection[$colId] as $item) {
@@ -163,6 +176,7 @@ final class PublicTreeService {
 					(bool) $collection->is_sequential,
 					$focusSort,
 					$item->sort_order,
+					$maxSort,
 				);
 
 				$ts          = strtotime((string) $post['date']);

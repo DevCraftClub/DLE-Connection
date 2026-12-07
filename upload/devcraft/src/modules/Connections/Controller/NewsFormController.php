@@ -57,6 +57,11 @@ final class NewsFormController {
 			? (NewsLookupService::titleById($newsId) ?: (__('Новость') . ' #' . $newsId))
 			: __('Эта новость');
 		$blocks    = $this->membershipBlocks($snapshot, $treesById, $newsTitle, $newsId);
+		$cfg       = $collections->config();
+		$accordion = (string) ($cfg['news_form_accordion_mode'] ?? 'multi');
+		if($accordion !== 'single' && $accordion !== 'multi') {
+			$accordion = 'multi';
+		}
 
 		return $app->twig()->render('@connections/news_form_embed.twig', [
 			'news_id'             => $newsId,
@@ -73,6 +78,7 @@ final class NewsFormController {
 				AutomationHostBridge::isEnabled(),
 			),
 			'automation_enabled'  => AutomationHostBridge::isEnabled(),
+			'accordion_mode'      => $accordion,
 			'v_js'                => $vAdmin,
 			'v_css'               => $vCss,
 		]);

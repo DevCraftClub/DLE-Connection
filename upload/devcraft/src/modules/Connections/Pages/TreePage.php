@@ -9,6 +9,7 @@ use DevCraft\Modules\Connections\Services\CollectionService;
 use DevCraft\Modules\Connections\Services\CollectionTypeService;
 use DevCraft\Modules\Connections\Services\RelationTypeService;
 use DevCraft\Modules\Connections\Services\TreeViewService;
+use DevCraft\Modules\Connections\Support\AutomationHostBridge;
 
 /**
  * Дерево сборок и элементов связей.
@@ -28,12 +29,13 @@ final class TreePage extends AbstractPage {
 		return [
 			'view' => 'connections/tree.twig',
 			'data' => [
-				'page_title'       => $pageName,
-				'tree'             => $tree,
-				'tree_html'        => $view->renderTree($tree, $assets),
-				'relation_types'   => $relationTypes,
-				'collection_types' => $collectionTypes,
-				'assets_base'      => $assets,
+				'page_title'          => $pageName,
+				'tree'                => $tree,
+				'tree_html'           => $view->renderTree($tree, $assets),
+				'relation_types'      => $relationTypes,
+				'collection_types'    => $collectionTypes,
+				'assets_base'         => $assets,
+				'automation_enabled'  => AutomationHostBridge::isEnabled(),
 			],
 		];
 	}

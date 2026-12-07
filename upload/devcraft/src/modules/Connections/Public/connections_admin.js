@@ -187,6 +187,20 @@
 	 * @param {string} q
 	 * @returns {Promise<{items:Array<{id:number,title:string}>, html:string}>}
 	 */
+	/**
+	 * Печать `_dc_debug` из ответа, если на странице есть отладка Admin.
+	 *
+	 * @param {object|null|undefined} payload
+	 */
+	function consumeDcDebug(payload) {
+		try {
+			var dbg = window.DevCraft && window.DevCraft.Debug;
+			if (dbg && typeof dbg.consumeAjax === 'function') {
+				dbg.consumeAjax(payload);
+			}
+		} catch (e) { /* ignore */ }
+	}
+
 	function searchNewsAjax(mod, q) {
 		var url = ajaxRoot() + 'devcraft/ajax.php?controller=admin&mod='
 			+ encodeURIComponent(mod || 'dle_connections')
@@ -201,6 +215,7 @@
 					data: JSON.stringify({ q: q, limit: 20 }),
 				},
 			}).done(function (payload) {
+				consumeDcDebug(payload);
 				var data = payload && payload.data ? payload.data : {};
 				resolve({
 					items: Array.isArray(data.items) ? data.items : [],
@@ -210,6 +225,83 @@
 				var msg = t('Ошибка поиска');
 				try {
 					var parsed = JSON.parse(xhr.responseText || '{}');
+					consumeDcDebug(parsed);
+					if (parsed && parsed.message) {
+						msg = String(parsed.message);
+					}
+				} catch (e) { /* ignore */ }
+				reject(new Error(msg));
+			});
+		});
+	}
+
+	/**
+	 * Полное дерево сборок (для join, если на странице ещё нет items).
+	 *
+	 * @param {string} mod
+	 * @param {number} newsId
+	 * @returns {Promise<Array<object>>}
+	 */
+	function loadCollectionsTreeAjax(mod, newsId) {
+		var url = ajaxRoot() + 'devcraft/ajax.php?controller=admin&mod='
+			+ encodeURIComponent(mod || 'dle_connections')
+			+ '&method=tree';
+		return new Promise(function (resolve, reject) {
+			$.ajax({
+				url: url,
+				type: 'POST',
+				dataType: 'json',
+				data: {
+					user_hash: userHash(),
+					data: JSON.stringify({ news_id: newsId > 0 ? newsId : 0 }),
+				},
+			}).done(function (payload) {
+				consumeDcDebug(payload);
+				var data = payload && payload.data ? payload.data : {};
+				resolve(Array.isArray(data.tree) ? data.tree : []);
+			}).fail(function (xhr) {
+				var msg = t('Ошибка загрузки сборки');
+				try {
+					var parsed = JSON.parse(xhr.responseText || '{}');
+					consumeDcDebug(parsed);
+					if (parsed && parsed.message) {
+						msg = String(parsed.message);
+					}
+				} catch (e) { /* ignore */ }
+				reject(new Error(msg));
+			});
+		});
+	}
+
+	/**
+	 * Серверный поиск сборок по названию.
+	 *
+	 * @param {string} mod
+	 * @param {string} q
+	 * @returns {Promise<Array<{id:number,title:string}>>}
+	 */
+	function searchCollectionsAjax(mod, q) {
+		var url = ajaxRoot() + 'devcraft/ajax.php?controller=admin&mod='
+			+ encodeURIComponent(mod || 'dle_connections')
+			+ '&method=search_collections';
+		return new Promise(function (resolve, reject) {
+			$.ajax({
+				url: url,
+				type: 'POST',
+				dataType: 'json',
+				data: {
+					user_hash: userHash(),
+					data: JSON.stringify({ q: q, limit: 50 }),
+				},
+			}).done(function (payload) {
+				consumeDcDebug(payload);
+				var data = payload && payload.data ? payload.data : {};
+				resolve(Array.isArray(data.items) ? data.items : []);
+			}).fail(function (xhr) {
+				var msg = t('Ошибка поиска сборок');
+				try {
+					var parsed = JSON.parse(xhr.responseText || '{}');
+					consumeDcDebug(parsed);
 					if (parsed && parsed.message) {
 						msg = String(parsed.message);
 					}
@@ -400,6 +492,8 @@
 			this.collectionTypes = [];
 		}
 		this.automationEnabled = root.getAttribute('data-automation-enabled') === '1';
+		this.accordionMode = root.getAttribute('data-dc-conn-accordion') === 'single' ? 'single' : 'multi';
+		this.accordionOpen = {};
 		this.snapshot = parseJsonAttr(root, 'data-dc-conn-snapshot', null);
 		if (!this.snapshot || typeof this.snapshot !== 'object') {
 			this.snapshot = { version: 1, memberships: [], new_collections: [] };
@@ -423,10 +517,18 @@
 		this.snapshot.new_collections.forEach(function (nc) {
 			nc.type_id = parseInt(nc.type_id, 10) || 0;
 		});
+		if (this.snapshot.memberships.length) {
+			this.accordionOpen[this.rowKey(this.snapshot.memberships[0])] = true;
+		}
 		this.sortables = [];
+		this.collectionSearchQuery = '';
+		this.collectionSearchTimer = null;
+		this.collectionSearchSeq = 0;
+		this.serverCollectionHits = null;
 		this.bind();
 		this.syncInput();
 		this.render();
+		this.renderCollectionCatalog();
 	}
 
 	NewsFormDraft.prototype.bind = function () {
@@ -434,6 +536,29 @@
 		this.$root.on('click', '[data-dc-conn-add-new]', function (e) {
 			e.preventDefault();
 			self.addNewCollection();
+		});
+		this.$root.on('input', '[data-dc-conn-collection-search]', function () {
+			self.onCollectionSearchInput(String($(this).val() || ''));
+		});
+		this.$root.on('click', '[data-dc-conn-join-collection]', function (e) {
+			e.preventDefault();
+			var id = parseInt($(this).attr('data-dc-conn-join-collection') || '0', 10);
+			if (id > 0) {
+				self.joinExistingCollection(id);
+			}
+		});
+		this.$root.on('click', '[data-dc-conn-nf-head]', function (e) {
+			var $t = $(e.target);
+			if ($t.closest('.dc-conn-nf-actions, .dd-handles, [data-action], a, input, select, textarea').length) {
+				return;
+			}
+			if ($t.closest('[data-dc-conn-nf-accordion]').length || $t.closest('.dc-conn-nf-title').length || $t.is('[data-dc-conn-nf-head]')) {
+				e.preventDefault();
+				var key = $t.closest('[data-row-key]').attr('data-row-key') || '';
+				if (key) {
+					self.toggleAccordion(key);
+				}
+			}
 		});
 		this.$root.on('click', '[data-action]', function (e) {
 			var $btn = $(this);
@@ -492,6 +617,44 @@
 			return;
 		}
 		this.$input.val(JSON.stringify(this.snapshot));
+	};
+
+	NewsFormDraft.prototype.isAccordionOpen = function (key) {
+		return !!this.accordionOpen[key];
+	};
+
+	NewsFormDraft.prototype.openAccordion = function (key, exclusive) {
+		if (!key) {
+			return;
+		}
+		if (exclusive || this.accordionMode === 'single') {
+			this.accordionOpen = {};
+		}
+		this.accordionOpen[key] = true;
+		this.applyAccordionState();
+	};
+
+	NewsFormDraft.prototype.toggleAccordion = function (key) {
+		if (!key) {
+			return;
+		}
+		if (this.isAccordionOpen(key)) {
+			delete this.accordionOpen[key];
+			this.applyAccordionState();
+			return;
+		}
+		this.openAccordion(key, this.accordionMode === 'single');
+	};
+
+	NewsFormDraft.prototype.applyAccordionState = function () {
+		var self = this;
+		this.$list.find('.dc-conn-nf-collection[data-row-key]').each(function () {
+			var $col = $(this);
+			var key = $col.attr('data-row-key') || '';
+			var open = self.isAccordionOpen(key);
+			$col.toggleClass('is-collapsed', !open);
+			$col.find('[data-dc-conn-nf-accordion]').attr('aria-expanded', open ? 'true' : 'false');
+		});
 	};
 
 	NewsFormDraft.prototype.collectionTitle = function (membership) {
@@ -808,6 +971,7 @@
 		});
 
 		this.bindSortables();
+		this.applyAccordionState();
 	};
 
 	NewsFormDraft.prototype.destroySortables = function () {
@@ -1105,6 +1269,237 @@
 	NewsFormDraft.prototype.commit = function () {
 		this.syncInput();
 		this.render();
+		this.renderCollectionCatalog();
+	};
+
+	/**
+	 * Клиентский + (с задержкой) серверный поиск сборок.
+	 *
+	 * @param {string} raw
+	 */
+	NewsFormDraft.prototype.onCollectionSearchInput = function (raw) {
+		var self = this;
+		this.collectionSearchQuery = String(raw || '').trim();
+		this.serverCollectionHits = null;
+		this.collectionSearchSeq += 1;
+		var seq = this.collectionSearchSeq;
+		var qSent = this.collectionSearchQuery;
+		this.renderCollectionCatalog();
+		if (this.collectionSearchTimer) {
+			clearTimeout(this.collectionSearchTimer);
+			this.collectionSearchTimer = null;
+		}
+		if (qSent === '') {
+			return;
+		}
+		this.collectionSearchTimer = setTimeout(function () {
+			searchCollectionsAjax(self.ajaxMod, qSent).then(function (items) {
+				if (seq !== self.collectionSearchSeq || self.collectionSearchQuery !== qSent) {
+					return;
+				}
+				/* Пустой ответ сервера не затирает уже показанный клиентский список. */
+				if (!Array.isArray(items) || !items.length) {
+					return;
+				}
+				self.serverCollectionHits = items;
+				self.renderCollectionCatalog();
+			}).catch(function (err) {
+				if (seq !== self.collectionSearchSeq) {
+					return;
+				}
+				notify((err && err.message) ? err.message : t('Ошибка поиска сборок'), 'error');
+			});
+		}, 280);
+	};
+
+	/**
+	 * Id сборок, уже в memberships.
+	 *
+	 * @returns {Object.<string, boolean>}
+	 */
+	NewsFormDraft.prototype.attachedCollectionIdMap = function () {
+		var map = {};
+		this.snapshot.memberships.forEach(function (m) {
+			var id = parseInt(m.collection_id, 10) || 0;
+			if (id > 0) {
+				map[String(id)] = true;
+			}
+		});
+		return map;
+	};
+
+	/**
+	 * Список сборок для каталога: клиентский фильтр, затем серверные hits.
+	 *
+	 * @returns {Array<{id:number,title:string,attached:boolean}>}
+	 */
+	NewsFormDraft.prototype.filteredCatalogCollections = function () {
+		var q = this.collectionSearchQuery.toLowerCase();
+		var attached = this.attachedCollectionIdMap();
+		var byId = {};
+		var add = function (c) {
+			var id = parseInt(c.id, 10) || 0;
+			if (id <= 0) {
+				return;
+			}
+			var title = String(c.title || ('#' + id));
+			if (q && title.toLowerCase().indexOf(q) === -1) {
+				return;
+			}
+			byId[String(id)] = {
+				id: id,
+				title: title,
+				attached: !!attached[String(id)],
+			};
+		};
+		(Array.isArray(this.collections) ? this.collections : []).forEach(add);
+		if (Array.isArray(this.serverCollectionHits)) {
+			this.serverCollectionHits.forEach(add);
+		}
+		return Object.keys(byId).map(function (k) {
+			return byId[k];
+		});
+	};
+
+	NewsFormDraft.prototype.renderCollectionCatalog = function () {
+		var $catalog = this.$root.find('[data-dc-conn-collection-catalog]');
+		var $list = this.$root.find('[data-dc-conn-catalog-list]');
+		var $empty = this.$root.find('[data-dc-conn-catalog-empty]');
+		if (!$catalog.length || !$list.length) {
+			return;
+		}
+		var q = this.collectionSearchQuery;
+		if (q === '') {
+			$catalog.attr('hidden', 'hidden');
+			$list.empty();
+			if ($empty.length) {
+				$empty.attr('hidden', 'hidden');
+			}
+			return;
+		}
+		$catalog.removeAttr('hidden');
+		var rows = this.filteredCatalogCollections();
+		$list.empty();
+		if (!rows.length) {
+			if ($empty.length) {
+				$empty.removeAttr('hidden');
+			}
+			return;
+		}
+		if ($empty.length) {
+			$empty.attr('hidden', 'hidden');
+		}
+		rows.forEach(function (row) {
+			var $li = $('<li class="dc-conn-nf-catalog-item"></li>');
+			if (row.attached) {
+				$li.addClass('is-attached');
+			}
+			$li.append($('<span class="dc-conn-nf-catalog-item-title"></span>').text(row.title));
+			if (row.attached) {
+				$li.append($('<span class="dc-conn-nf-catalog-badge"></span>').text(t('Уже в черновике')));
+			} else {
+				var $btn = $('<button type="button" class="btn btn-default btn-xs btn-raised"></button>');
+				$btn.attr('data-dc-conn-join-collection', String(row.id));
+				$btn.text(t('Добавить'));
+				$li.append($btn);
+			}
+			$list.append($li);
+		});
+	};
+
+	/**
+	 * Дерево сборки в treesById (из страницы или AJAX method=tree).
+	 *
+	 * @param {number} collectionId
+	 * @returns {Promise<object|null>}
+	 */
+	NewsFormDraft.prototype.ensureCollectionTree = function (collectionId) {
+		var self = this;
+		var id = parseInt(collectionId, 10) || 0;
+		var existing = this.treesById[id] || this.treesById[String(id)] || null;
+		if (existing && Array.isArray(existing.items) && existing.items.length) {
+			return Promise.resolve(existing);
+		}
+		return loadCollectionsTreeAjax(this.ajaxMod, this.newsId).then(function (tree) {
+			(Array.isArray(tree) ? tree : []).forEach(function (col) {
+				var cid = parseInt(col.id, 10) || 0;
+				if (cid > 0) {
+					self.treesById[cid] = col;
+					if (!self.collections.some(function (c) {
+						return parseInt(c.id, 10) === cid;
+					})) {
+						self.collections.push({
+							id: cid,
+							title: String(col.title || ('#' + cid)),
+						});
+					}
+				}
+			});
+			return self.treesById[id] || self.treesById[String(id)] || existing || null;
+		});
+	};
+
+	/**
+	 * Привязать текущую новость к существующей сборке (черновик).
+	 *
+	 * @param {number} collectionId
+	 */
+	NewsFormDraft.prototype.joinExistingCollection = function (collectionId) {
+		var self = this;
+		var id = parseInt(collectionId, 10) || 0;
+		if (id <= 0) {
+			return;
+		}
+		if (this.findMembership('c:' + id)) {
+			notify(t('Новость уже в этой сборке'), 'warning');
+			return;
+		}
+		var colMeta = this.collections.find(function (c) {
+			return parseInt(c.id, 10) === id;
+		});
+		var title = colMeta && colMeta.title ? String(colMeta.title) : ('#' + id);
+		if (!colMeta && Array.isArray(this.serverCollectionHits)) {
+			this.serverCollectionHits.forEach(function (c) {
+				if (parseInt(c.id, 10) === id) {
+					title = String(c.title || title);
+				}
+			});
+		}
+
+		this.ensureCollectionTree(id).then(function (colTree) {
+			if (colTree && colTree.title) {
+				title = String(colTree.title);
+			}
+			if (!self.treesById[id] && !self.treesById[String(id)]) {
+				self.treesById[id] = {
+					id: id,
+					title: title,
+					type_id: 0,
+					items: [],
+				};
+			}
+			if (!self.collections.some(function (c) {
+				return parseInt(c.id, 10) === id;
+			})) {
+				self.collections.push({ id: id, title: title });
+			}
+			/* items не задаём: ensureMembershipItems возьмёт полное дерево + текущую новость. */
+			self.snapshot.memberships.push({
+				collection_id: id,
+				temp_key: null,
+				type_id: self.resolveTypeId({
+					collection_id: id,
+					type_id: colTree ? (parseInt(colTree.type_id, 10) || 0) : 0,
+				}),
+				relation_type: '',
+				is_visible: true,
+			});
+			self.openAccordion('c:' + id, self.accordionMode === 'single');
+			self.commit();
+			notify(t('Сборка добавлена в черновик'), 'info');
+		}).catch(function (err) {
+			notify((err && err.message) ? err.message : t('Ошибка загрузки сборки'), 'error');
+		});
 	};
 
 	NewsFormDraft.prototype.addNewCollection = function () {
@@ -1139,6 +1534,7 @@
 					is_visible: true,
 				}],
 			});
+			self.openAccordion('t:' + tempKey, self.accordionMode === 'single');
 			self.commit();
 		});
 	};
@@ -1399,6 +1795,7 @@
 				is_visible: m.is_visible !== undefined ? !!m.is_visible : true,
 				items: cloned,
 			});
+			self.openAccordion('t:' + tempKey, self.accordionMode === 'single');
 			self.commit();
 			notify(t('Сборка скопирована в черновик'), 'info');
 		});

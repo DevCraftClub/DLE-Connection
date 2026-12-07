@@ -32,6 +32,32 @@ final class ConnectionCollectionRepository extends AbstractRepository {
 		return $items;
 	}
 
+	/**
+	 * Поиск сборок по названию (пустой запрос — первые N по порядку).
+	 *
+	 * @return list<ConnectionCollection>
+	 */
+	public function searchByTitle(string $query, int $limit = 50): array {
+		$limit = max(1, min(100, $limit));
+		$query = trim($query);
+
+		if($query === '') {
+			return array_slice($this->findAllOrdered(), 0, $limit);
+		}
+
+		$like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $query) . '%';
+
+		/** @var list<ConnectionCollection> $items */
+		$items = $this->select()
+			->where('title', 'like', $like)
+			->orderBy('sort_order', 'ASC')
+			->orderBy('id', 'ASC')
+			->limit($limit)
+			->fetchAll();
+
+		return $items;
+	}
+
 	public function nextSortOrder(): int {
 		$max = 0;
 
