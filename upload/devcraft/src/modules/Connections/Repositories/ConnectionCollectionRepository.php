@@ -20,6 +20,30 @@ final class ConnectionCollectionRepository extends AbstractRepository {
 	}
 
 	/**
+	 * Сборки по списку id (один запрос).
+	 *
+	 * @param list<int> $ids
+	 * @return array<int, ConnectionCollection>
+	 */
+	public function mapByIds(array $ids): array {
+		$ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+		if($ids === []) {
+			return [];
+		}
+
+		/** @var list<ConnectionCollection> $rows */
+		$rows = $this->select()->where('id', 'in', $ids)->fetchAll();
+		$map  = [];
+
+		foreach($rows as $row) {
+			$map[$row->id()] = $row;
+		}
+
+		return $map;
+	}
+
+	/**
 	 * @return list<ConnectionCollection>
 	 */
 	public function findAllOrdered(): array {

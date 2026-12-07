@@ -13,6 +13,14 @@
 		return window.__ ? window.__(key) : key;
 	}
 
+	function escapeHtml(value) {
+		return String(value)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;');
+	}
+
 	function post(method, data) {
 		return Ajax.post(method, data || {}).then(function (payload) {
 			if (Ajax.handleNotice) {
@@ -1128,21 +1136,39 @@
 
 	ConnectionsUI.prototype.refreshAutomationChips = function () {
 		if (!this.automationEnabled || !this.root) return;
-		this.root.querySelectorAll('[data-dc-conn-auto-chip]').forEach(function (chip) {
+		var chips = Array.prototype.slice.call(this.root.querySelectorAll('[data-dc-conn-auto-chip]'));
+		var ids = [];
+		chips.forEach(function (chip) {
 			var cid = parseInt(chip.getAttribute('data-collection-id') || '0', 10);
-			if (!cid) return;
-			postAuto('list_rules_for_collection', { collection_id: cid }).then(function (payload) {
-				var data = payloadData(payload);
-				var rules = data.rules || [];
+			if (cid > 0) {
+				ids.push(cid);
+			}
+		});
+		if (!ids.length) {
+			return;
+		}
+
+		postAuto('list_rules_for_collection', { collection_ids: ids }).then(function (payload) {
+			var data = payloadData(payload);
+			var map = data.by_collection || {};
+			chips.forEach(function (chip) {
+				var cid = parseInt(chip.getAttribute('data-collection-id') || '0', 10);
+				if (!cid) {
+					return;
+				}
+				var entry = map[String(cid)] || map[cid] || { rules: [], conflict: false };
+				var rules = entry.rules || [];
 				var label = t('Нет правил');
-				if (data.conflict || rules.length > 1) {
+				if (entry.conflict || rules.length > 1) {
 					label = t('Конфликт правил');
 				} else if (rules.length === 1) {
 					label = rules[0].pattern_type || rules[0].rule_name || label;
 				}
 				chip.textContent = label;
-				chip.classList.toggle('alert', !!(data.conflict || rules.length > 1));
-			}).catch(function () {
+				chip.classList.toggle('alert', !!(entry.conflict || rules.length > 1));
+			});
+		}).catch(function () {
+			chips.forEach(function (chip) {
 				chip.textContent = '—';
 			});
 		});
@@ -1167,8 +1193,10 @@
 			}
 
 			var ruleOptions = rules.map(function (r, idx) {
-				return '<option value="' + r.id + '"' + (idx === 0 ? ' selected' : '') + '>' +
-					(r.rule_name || r.pattern_type) + ' (' + r.pattern_type + ')</option>';
+				var name = escapeHtml(r.rule_name || r.pattern_type || '');
+				var type = escapeHtml(r.pattern_type || '');
+				return '<option value="' + escapeHtml(String(r.id)) + '"' + (idx === 0 ? ' selected' : '') + '>' +
+					name + ' (' + type + ')</option>';
 			}).join('');
 
 			var html =
@@ -1316,11 +1344,12 @@
 					return;
 				}
 				box.innerHTML = items.map(function (r) {
-					return '<div class="d-flex flex-justify-between flex-align-center mb-1" data-rule-id="' + r.id + '">' +
-						'<span>' + (r.rule_name || '') + ' · ' + r.pattern_type +
+					var rid = escapeHtml(String(r.id));
+					return '<div class="d-flex flex-justify-between flex-align-center mb-1" data-rule-id="' + rid + '">' +
+						'<span>' + escapeHtml(r.rule_name || '') + ' · ' + escapeHtml(r.pattern_type || '') +
 						(r.is_active ? '' : ' (' + t('выкл') + ')') + '</span>' +
 						'<span>' +
-						'<a class="button small" href="' + editBase + '&id=' + r.id + '">' + t('Изменить') + '</a> ' +
+						'<a class="button small" href="' + editBase + '&id=' + encodeURIComponent(String(r.id)) + '">' + t('Изменить') + '</a> ' +
 						'<button type="button" class="button small" data-dc-auto-toggle data-active="' + (r.is_active ? '1' : '0') + '">' +
 						(r.is_active ? t('Выкл') : t('Вкл')) + '</button> ' +
 						'<button type="button" class="button alert small" data-dc-auto-del">' + t('Удалить') + '</button>' +
@@ -1490,9 +1519,9 @@
 			}
 			tbody.innerHTML = items.map(function (r) {
 				var active = !!r.is_active;
-				return '<tr data-rule-id="' + r.id + '">' +
-					'<td>' + (r.rule_name || '') + '</td>' +
-					'<td>' + (r.pattern_type || '') + '</td>' +
+				return '<tr data-rule-id="' + escapeHtml(String(r.id)) + '">' +
+					'<td>' + escapeHtml(r.rule_name || '') + '</td>' +
+					'<td>' + escapeHtml(r.pattern_type || '') + '</td>' +
 					'<td>' + (active ? t('Да') : t('Нет')) + '</td>' +
 					'<td>' +
 					'<a class="button small" href="' + self.editorHref(r.id) + '" data-dc-conn-auto-rule-edit>' +

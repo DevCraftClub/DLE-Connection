@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DevCraft\Modules\Connections\Services;
 
+use DevCraft\Core\Application;
 use DevCraft\Core\Http\JsonResponse;
 use DevCraft\Modules\Connections\Models\ConnectionItem;
 
@@ -11,6 +12,9 @@ use DevCraft\Modules\Connections\Models\ConnectionItem;
  * Доменная логика элементов сборок.
  */
 final class ItemService {
+
+	/** Временный collection_id при обмене слотов (без FK в схеме). */
+	private const PARK_COLLECTION_BASE = 2_100_000_000;
 
 	public function __construct(
 		private readonly CollectionService $collections = new CollectionService(),
@@ -146,6 +150,9 @@ final class ItemService {
 	public function reorder(array $rows): array {
 		$orderByCollection = [];
 		$touched           = [];
+		$batchTargets      = [];
+		$prepared          = [];
+		$claimedNews       = [];
 
 		foreach($rows as $row) {
 			$id           = (int) ($row['id'] ?? 0);
@@ -161,34 +168,93 @@ final class ItemService {
 				continue;
 			}
 
+			$batchTargets[$id] = $collectionId;
+			$prepared[]        = [
+				'item'          => $item,
+				'collection_id' => $collectionId,
+			];
+		}
+
+		foreach($prepared as $entry) {
+			$item         = $entry['item'];
+			$collectionId = $entry['collection_id'];
+			$newsId       = (int) $item->news_id;
+
 			$touched[$item->collection_id] = true;
 			$touched[$collectionId]        = true;
 
-			if($item->collection_id !== $collectionId) {
-				$exists = $this->collections->itemsRepo()->findByCollectionAndNews(
-					$collectionId,
-					$item->news_id,
-				);
+			$prevClaim = $claimedNews[$collectionId][$newsId] ?? null;
 
-				if($exists !== null && $exists->id() !== $item->id()) {
-					JsonResponse::abort(
-						__('Ошибка'),
-						__('Новость уже есть в целевой сборке'),
-						'duplicate',
-						409,
-					);
+			if($prevClaim !== null && $prevClaim !== $item->id()) {
+				JsonResponse::abort(
+					__('Ошибка'),
+					__('Новость уже есть в целевой сборке'),
+					'duplicate',
+					409,
+				);
+			}
+
+			$claimedNews[$collectionId][$newsId] = $item->id();
+
+			if($item->collection_id === $collectionId) {
+				continue;
+			}
+
+			$exists = $this->collections->itemsRepo()->findByCollectionAndNews(
+				$collectionId,
+				$newsId,
+			);
+
+			if($exists === null || $exists->id() === $item->id()) {
+				continue;
+			}
+
+			$existsTarget = $batchTargets[$exists->id()] ?? $exists->collection_id;
+
+			if($existsTarget === $collectionId) {
+				JsonResponse::abort(
+					__('Ошибка'),
+					__('Новость уже есть в целевой сборке'),
+					'duplicate',
+					409,
+				);
+			}
+		}
+
+		$itemsRepo = $this->collections->itemsRepo();
+
+		Application::instance()->database()->connection()->transaction(function () use (
+			$prepared,
+			&$orderByCollection,
+			$itemsRepo,
+		): void {
+			foreach($prepared as $entry) {
+				$item         = $entry['item'];
+				$collectionId = $entry['collection_id'];
+
+				if($item->collection_id === $collectionId) {
+					continue;
 				}
 
+				// Парковка: уникальный (parkId, news_id), чтобы обмен не бил индекс.
+				$item->collection_id = self::PARK_COLLECTION_BASE + $item->id();
+				$itemsRepo->saveEntity($item);
+			}
+
+			foreach($prepared as $entry) {
+				$item         = $entry['item'];
+				$collectionId = $entry['collection_id'];
+
 				$item->collection_id = $collectionId;
-			}
 
-			if(!isset($orderByCollection[$collectionId])) {
-				$orderByCollection[$collectionId] = 1;
-			}
+				if(!isset($orderByCollection[$collectionId])) {
+					$orderByCollection[$collectionId] = 1;
+				}
 
-			$item->sort_order = $orderByCollection[$collectionId]++;
-			$this->collections->itemsRepo()->saveEntity($item);
-		}
+				$item->sort_order = $orderByCollection[$collectionId]++;
+				$itemsRepo->saveEntity($item);
+			}
+		});
 
 		return array_map('intval', array_keys($touched));
 	}
